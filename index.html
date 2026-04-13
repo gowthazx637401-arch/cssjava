@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Phone Book App - Assignment 09</title>
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --accent: #3498db;
+            --danger: #e74c3c;
+            --success: #27ae60;
+        }
+
+        body { font-family: 'Segoe UI', sans-serif; background: #f0f2f5; margin: 0; padding: 20px; }
+        .container { max-width: 800px; margin: auto; background: white; padding: 25px; border-radius: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        
+        h1 { text-align: center; color: var(--primary); }
+
+        /* Form Styling */
+        .contact-form { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 10px; margin-bottom: 30px; }
+        input { padding: 10px; border: 1px solid #ddd; border-radius: 5px; }
+        button { padding: 10px 15px; border: none; border-radius: 5px; cursor: pointer; color: white; transition: 0.3s; }
+        .btn-save { background: var(--success); }
+        .btn-delete { background: var(--danger); }
+        
+        /* Table Styling */
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th { background: var(--primary); color: white; padding: 12px; text-align: left; }
+        td { padding: 12px; border-bottom: 1px solid #eee; }
+
+        .loading-spinner { text-align: center; display: none; padding: 20px; font-weight: bold; color: var(--accent); }
+        .error { color: var(--danger); font-size: 0.8rem; margin-top: 5px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>📞 Phone Book (Async API)</h1>
+
+    <div class="contact-form">
+        <input type="text" id="nameInput" placeholder="Full Name">
+        <input type="text" id="phoneInput" placeholder="Phone Number">
+        <input type="email" id="emailInput" placeholder="Email Address">
+        <button class="btn-save" onclick="handleFormSubmit()">Add Contact</button>
+    </div>
+    <div id="formError" class="error" style="text-align: center; margin-bottom: 10px;"></div>
+
+    <div id="loader" class="loading-spinner">Fetching contacts...</div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Phone</th>
+                <th>Email</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody id="contactList">
+            </tbody>
+    </table>
+</div>
+
+<script>
+    const API_URL = 'https://jsonplaceholder.typicode.com/users';
+    let contacts = [];
+
+    // INITIAL FETCH (Read)
+    async function fetchContacts() {
+        showLoader(true);
+        try {
+            const response = await fetch(API_URL);
+            if (!response.ok) throw new Error('Network response was not ok');
+            contacts = await response.json();
+            renderContacts();
+        } catch (error) {
+            document.getElementById('formError').innerText = "Error loading contacts: " + error.message;
+        } finally {
+            showLoader(false);
+        }
+    }
+
+    // CREATE (Add)
+    async function handleFormSubmit() {
+        const name = document.getElementById('nameInput').value.trim();
+        const phone = document.getElementById('phoneInput').value.trim();
+        const email = document.getElementById('emailInput').value.trim();
+        const errorDiv = document.getElementById('formError');
+
+        // Validation
+        if (!name || !phone || !email) {
+            errorDiv.innerText = "All fields are required!";
+            return;
+        }
+        errorDiv.innerText = "";
+
+        const newContact = { name, phone, email };
+
+        try {
+            const response = await fetch(API_URL, {
+                method: 'POST',
+                body: JSON.stringify(newContact),
+                headers: { 'Content-type': 'application/json; charset=UTF-8' }
+            });
+            const data = await response.json();
+            
+            // UI Update: JSONPlaceholder doesn't persist, so we add it to local array
+            contacts.unshift({ ...newContact, id: Date.now() }); 
+            clearForm();
+            renderContacts();
+            alert("Contact added successfully (Simulated)");
+        } catch (err) {
+            errorDiv.innerText = "Failed to add contact.";
+        }
+    }
+
+    // DELETE
+    async function deleteContact(id) {
+        if (!confirm("Are you sure?")) return;
+
+        try {
+            await fetch(`${API_URL}/${id}`, { method: 'DELETE' });
+            contacts = contacts.filter(c => c.id !== id);
+            renderContacts();
+        } catch (err) {
+            alert("Delete failed.");
+        }
+    }
+
+    // UTILITIES
+    function renderContacts() {
+        const list = document.getElementById('contactList');
+        list.innerHTML = "";
+        
+        contacts.forEach(contact => {
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td>${contact.name}</td>
+                <td>${contact.phone}</td>
+                <td>${contact.email}</td>
+                <td>
+                    <button class="btn-delete" onclick="deleteContact(${contact.id})">Delete</button>
+                </td>
+            `;
+            list.appendChild(row);
+        });
+    }
+
+    function showLoader(show) {
+        document.getElementById('loader').style.display = show ? 'block' : 'none';
+    }
+
+    function clearForm() {
+        document.getElementById('nameInput').value = "";
+        document.getElementById('phoneInput').value = "";
+        document.getElementById('emailInput').value = "";
+    }
+
+    // Start the app
+    fetchContacts();
+</script>
+
+</body>
+</html>
